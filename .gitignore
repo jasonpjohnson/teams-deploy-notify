@@ -1,0 +1,5 @@
+# Never commit secrets — Teams Workflow webhook URLs are secrets.
+webhook-url.txt
+*.webhook
+.env
+.env.*

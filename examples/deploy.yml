@@ -1,0 +1,54 @@
+# Example: notify a Teams channel when a deploy finishes (success or failure).
+# Copy this into .github/workflows/ in your repo and add the secret
+# TEAMS_WEBHOOK_DEPLOYS (Settings > Secrets and variables > Actions).
+
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ... your real deployment steps ...
+
+      # Simplest form: deploy preset. Green card on success, red on failure.
+      - name: Notify Teams
+        if: always()
+        uses: jasonpjohnson/teams-deploy-notify@v1
+        with:
+          webhook-url: ${{ secrets.TEAMS_WEBHOOK_DEPLOYS }}
+          status: ${{ job.status }}
+
+  # Alternative: richer control, and route failures to a separate channel.
+  deploy-rich:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Notify Teams - success
+        if: success()
+        uses: jasonpjohnson/teams-deploy-notify@v1
+        with:
+          webhook-url: ${{ secrets.TEAMS_WEBHOOK_DEPLOYS }}
+          status: ${{ job.status }}
+          title: 'Production deploy shipped'
+          message: 'API server is live on the prod cluster.'
+          facts: |
+            Environment: production
+            Region: us-east-1
+
+      - name: Notify Teams - failure (errors channel)
+        if: failure()
+        uses: jasonpjohnson/teams-deploy-notify@v1
+        with:
+          webhook-url: ${{ secrets.TEAMS_WEBHOOK_ERRORS }}
+          status: ${{ job.status }}
+          title: 'Production deploy FAILED'
+          message: 'Deploy job failed - see the run for details.'
+          buttons: |
+            Runbook|https://wiki.example.com/runbooks/deploy

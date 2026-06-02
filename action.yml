@@ -1,0 +1,69 @@
+name: 'Teams Notify'
+description: 'Send rich Adaptive Card notifications (deploys, errors, alerts) to a Microsoft Teams channel via a Power Automate Workflows webhook'
+author: 'jasonpjohnson'
+
+branding:
+  icon: 'bell'
+  color: 'blue'
+
+inputs:
+  webhook-url:
+    description: 'Teams Power Automate Workflow webhook URL (store as a secret)'
+    required: true
+  status:
+    description: 'Job status - pass job.status (the literal expression with the dollar braces). Maps to severity: success->success, failure->error, cancelled->warning. Ignored if severity is set.'
+    required: false
+  severity:
+    description: 'Notification severity: info | success | warning | error. Overrides status mapping when set.'
+    required: false
+  title:
+    description: 'Notification title (optional; defaults based on severity)'
+    required: false
+  message:
+    description: 'Notification body text (optional)'
+    required: false
+  log:
+    description: 'Log/code snippet to display in a monospace box (optional). Truncated to the last lines.'
+    required: false
+  log-lines:
+    description: 'How many trailing lines of the log to keep'
+    required: false
+    default: '20'
+  facts:
+    description: 'Extra fact rows, one per line as "Key: Value" (optional)'
+    required: false
+  buttons:
+    description: 'Extra link buttons, one per line as "Label|https://url" (optional)'
+    required: false
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Send Teams notification
+      shell: bash
+      env:
+        TEAMS_WEBHOOK_URL: ${{ inputs.webhook-url }}
+        STATUS: ${{ inputs.status }}
+        SEVERITY: ${{ inputs.severity }}
+        TITLE: ${{ inputs.title }}
+        MESSAGE: ${{ inputs.message }}
+        LOG: ${{ inputs.log }}
+        LOG_LINES: ${{ inputs.log-lines }}
+        FACTS: ${{ inputs.facts }}
+        BUTTONS: ${{ inputs.buttons }}
+        GH_REPO: ${{ github.repository }}
+        GH_REF_NAME: ${{ github.ref_name }}
+        GH_ACTOR: ${{ github.actor }}
+        GH_SHA: ${{ github.sha }}
+        GH_WORKFLOW: ${{ github.workflow }}
+        GH_RUN_ID: ${{ github.run_id }}
+        GH_SERVER_URL: ${{ github.server_url }}
+      run: |
+        # BUTTONS env is newline-separated "Label|url"; convert each to a --button flag.
+        args=()
+        if [ -n "${BUTTONS:-}" ]; then
+          while IFS= read -r line; do
+            [ -n "$line" ] && args+=(--button "$line")
+          done <<< "$BUTTONS"
+        fi
+        "${GITHUB_ACTION_PATH}/scripts/notify-teams.sh" "${args[@]}"
